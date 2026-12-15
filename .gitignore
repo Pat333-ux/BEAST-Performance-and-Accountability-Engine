@@ -1,0 +1,74 @@
+
+# Dependencies
+node_modules/
+.npm/
+
+# Production builds
+dist/
+build/
+coverage/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Private keys and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# Database files and backups
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.bak
+database/backups/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Testing and temporary files
+.tmp/
+.temp/
+.cache/
+.nyc_output/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE and editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# TypeScript build artifacts
+*.tsbuildinfo
+
+# Prisma generated artifacts
+src/generated/prisma/
+
+# Local development certificates
+certs/
+.local-certs/
+
+# Deployment and infrastructure state
+terraform.tfstate
+terraform.tfstate.*
+.terraform/
+
+# Backup and temporary editor files
+*.orig
+*.rej
+*~
