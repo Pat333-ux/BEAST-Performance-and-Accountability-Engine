@@ -1,0 +1,295 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// BEAST PERFORMANCE AND ACCOUNTABILITY ENGINE
+// DATABASE ENUMERATIONS
+// ==========================================
+
+enum ServiceRequestStatus {
+  RECEIVED
+  UNDER_REVIEW
+  PENDING_INFORMATION
+  REFERRED
+  APPROVED
+  DENIED
+  COMPLETED
+  CLOSED
+}
+
+enum ReferralStatus {
+  CREATED
+  SENT
+  ACKNOWLEDGED
+  IN_PROGRESS
+  COMPLETED
+  DECLINED
+  FAILED
+  CANCELLED
+}
+
+enum OutcomeStatus {
+  PENDING
+  ACHIEVED
+  PARTIALLY_ACHIEVED
+  NOT_ACHIEVED
+  UNVERIFIED
+}
+
+enum GovernanceEventType {
+  ADMINISTRATIVE_ACTION
+  POLICY_CHANGE
+  PERFORMANCE_REVIEW
+  ACCESS_REVIEW
+  COMPLIANCE_REVIEW
+  SYSTEM_EVENT
+  INCIDENT
+}
+
+enum AuditEventType {
+  RECORD_CREATED
+  RECORD_UPDATED
+  RECORD_ACCESSED
+  RECORD_ARCHIVED
+  STATUS_CHANGED
+  VALIDATION_FAILED
+  AUTHORIZATION_DENIED
+  SYSTEM_ACTION
+}
+
+// ==========================================
+// AGENCY DIRECTORY
+// ==========================================
+
+model Agency {
+  id          String   @id @default(cuid())
+  externalRef String?  @unique
+  name        String
+  agencyType  String
+  description String?
+  active      Boolean  @default(true)
+
+  serviceRequests ServiceRequest[]
+  referrals       Referral[]
+  performance     AgencyPerformanceMetric[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([active])
+}
+
+// ==========================================
+// RESIDENT SERVICE REQUESTS
+// ==========================================
+
+model ServiceRequest {
+  id                 String @id @default(cuid())
+  residentRef        String
+  serviceCategory    String
+  status             ServiceRequestStatus @default(RECEIVED)
+  priority           Int    @default(3)
+  receivedAt         DateTime @default(now())
+  lastStatusChangeAt DateTime @default(now())
+  completedAt        DateTime?
+  
+  agencyId String?
+  agency   Agency? @relation(
+    fields: [agencyId],
+    references: [id],
+    onDelete: Restrict
+  )
+
+  referrals Referral[]
+  outcomes  ServiceOutcome[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([residentRef])
+  @@index([status])
+  @@index([serviceCategory])
+  @@index([agencyId, status])
+  @@index([receivedAt])
+}
+
+// ==========================================
+// INTERAGENCY REFERRALS
+// ==========================================
+
+model Referral {
+  id               String @id @default(cuid())
+  serviceRequestId String
+  agencyId         String
+
+  status ReferralStatus @default(CREATED)
+
+  referredAt   DateTime @default(now())
+  acknowledgedAt DateTime?
+  completedAt  DateTime?
+
+  externalReference String? @unique
+  failureReason     String?
+
+  serviceRequest ServiceRequest @relation(
+    fields: [serviceRequestId],
+    references: [id],
+    onDelete: Restrict
+  )
+
+  agency Agency @relation(
+    fields: [agencyId],
+    references: [id],
+    onDelete: Restrict
+  )
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([serviceRequestId])
+  @@index([agencyId, status])
+  @@index([referredAt])
+}
+
+// ==========================================
+// RESIDENT SERVICE OUTCOMES
+// ==========================================
+
+model ServiceOutcome {
+  id               String @id @default(cuid())
+  serviceRequestId String
+
+  status      OutcomeStatus @default(PENDING)
+  description String
+  verified    Boolean       @default(false)
+  verifiedAt  DateTime?
+
+  evidenceReference String?
+
+  serviceRequest ServiceRequest @relation(
+    fields: [serviceRequestId],
+    references: [id],
+    onDelete: Restrict
+  )
+
+  recordedAt DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([serviceRequestId])
+  @@index([status])
+  @@index([verified])
+}
+
+// ==========================================
+// AGENCY PERFORMANCE MEASUREMENTS
+// ==========================================
+
+model AgencyPerformanceMetric {
+  id       String @id @default(cuid())
+  agencyId String
+
+  metricName  String
+  metricValue Float
+  unit        String
+  periodStart DateTime
+  periodEnd   DateTime
+
+  methodologyVersion String
+  sampleSize         Int      @default(0)
+  calculatedAt       DateTime @default(now())
+
+  agency Agency @relation(
+    fields: [agencyId],
+    references: [id],
+    onDelete: Restrict
+  )
+
+  @@index([agencyId, metricName])
+  @@index([periodStart, periodEnd])
+  @@unique([agencyId, metricName, periodStart, periodEnd])
+}
+
+// ==========================================
+// RESOURCE UTILIZATION MEASUREMENTS
+// ==========================================
+
+model ResourceMetric {
+  id String @id @default(cuid())
+
+  resourceCategory String
+  geographicArea   String
+  availableUnits   Int
+  utilizedUnits    Int
+  unmetDemand      Int @default(0)
+
+  measurementDate DateTime @default(now())
+  dataSource      String
+
+  createdAt DateTime @default(now())
+
+  @@index([resourceCategory, geographicArea])
+  @@index([measurementDate])
+}
+
+// ==========================================
+// GOVERNANCE EVENTS
+// ==========================================
+
+model GovernanceEvent {
+  id String @id @default(cuid())
+
+  eventType GovernanceEventType
+  actorRef  String
+  action    String
+  description String
+
+  policyReference String?
+  reviewRequired  Boolean @default(false)
+  reviewed        Boolean @default(false)
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([eventType])
+  @@index([actorRef])
+  @@index([createdAt])
+}
+
+// ==========================================
+// AUDIT EVENT RECORDS
+// ==========================================
+
+model AuditEvent {
+  id String @id @default(cuid())
+
+  eventType AuditEventType
+  actorRef  String
+  resourceType String
+  resourceId   String
+
+  action      String
+  outcome     String
+  correlationId String?
+
+  previousHash String?
+  eventHash    String?
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([actorRef])
+  @@index([resourceType, resourceId])
+  @@index([correlationId])
+  @@index([createdAt])
+  @@index([eventType])
+}
